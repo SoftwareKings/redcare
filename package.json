@@ -1,0 +1,14 @@
+{
+  "name": "github-popularity-scorer",
+  "private": true,
+  "workspaces": [
+    "services/common",
+    "services/search-service",
+    "services/scoring-service",
+    "services/api-gateway",
+    "web"
+  ],
+  "scripts": {
+    "test": "jest"
+  }
+}

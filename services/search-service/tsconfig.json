@@ -1,0 +1,12 @@
+{
+	"extends": "../../tsconfig.base.json",
+		"compilerOptions": {
+			"outDir": "dist",
+			"baseUrl": ".",
+			"paths": {
+				"@app/common": ["../common/dist"]
+			},
+			"esModuleInterop": true
+		},
+	"include": ["src"]
+}

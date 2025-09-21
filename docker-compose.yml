@@ -1,0 +1,82 @@
+services:
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    ports:
+    - "5672:5672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin
+      - RABBITMQ_DEFAULT_VHOST=/
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+  rabbitmq-test:
+    image: alpine:latest
+    depends_on: [rabbitmq]
+    command: sh -c "apk add --no-cache nc && sleep 10 && nc -zv rabbitmq 5672 && echo 'RabbitMQ is reachable'"
+
+  search-service:
+    build:
+      context: .
+      dockerfile: services/search-service/Dockerfile
+    environment:
+      - PORT=4001
+      - RABBIT_URL=amqp://admin:admin@rabbitmq:5672
+      - MONGO_URL=mongodb://mongo:27017/repos
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - mongo
+      - rabbitmq
+      - redis
+    restart: unless-stopped
+    ports: ["4001:4001"]
+    command: sh -c "sleep 20 && node ."
+
+  scoring-service:
+    build:
+      context: .
+      dockerfile: services/scoring-service/Dockerfile
+    environment:
+      - RABBIT_URL=amqp://admin:admin@rabbitmq:5672
+      - MONGO_URL=mongodb://mongo:27017/repos
+    depends_on:
+      - mongo
+      - rabbitmq
+    restart: unless-stopped
+    command: sh -c "sleep 20 && node ."
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    environment:
+      - PORT=4000
+      - MONGO_URL=mongodb://mongo:27017/repos
+      - SEARCH_URL=http://search-service:4001/search
+      - CORS_ORIGIN=http://localhost:3000
+    depends_on: [mongo, search-service]
+    restart: unless-stopped
+    ports: ["4000:4000"]
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:4000
+    depends_on: [api-gateway]
+    ports: ["3000:3000"]
+
+volumes:
+  mongo_data: {}
+  rabbitmq_data: {}
